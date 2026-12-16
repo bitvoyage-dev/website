@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>生産進捗 ログイン</title>
+<style>body{font-family:sans-serif;font-size:18px;line-height:1.7;margin:0;padding:48px 24px;text-align:center;color:#222}</style>
+</head>
+<body>
+<p id="msg" aria-live="polite">ログインを確かめています…</p>
+<script>
+// Google ログインの戻り先（item 224）。Google が # の後ろに付けて返す code・state を、このタブを開いた生産進捗の画面にだけ渡して閉じる。
+// このページはどこへも通信しない・何も保存しない。# の後ろはこのページの置き場所のサーバにも送られない。
+// APPS: 渡してよい相手（Apps Script の画面の生成元 https://<ここ>-<番号>lu-script.googleusercontent.com）。スクリプトごとに違う。ここに無い相手には渡さない
+var APPS = [
+  'n-x4cxlgfpgaygwn4vvyjsvw5yuyqssmvlr52zjla', // 本番
+  'n-4aabxu7ryogx7vqs7clbw4xbm7oxciqr6be62wq' // リハーサル
+];
+function returnMain(win, apps) {
+  var doc = win.document, done = false, q = {};
+  var say = function (t) { doc.getElementById('msg').textContent = t; };
+  var AGAIN = 'このタブを閉じて、元の画面で「Google でログイン」をもう一度押してください';
+  String(win.location.hash || '').replace(/^#/, '').split('&').forEach(function (kv) {
+    var i = kv.indexOf('=');
+    if (i > 0) { try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); } catch (e) {} }
+  });
+  // 受け取ったらすぐ URL と履歴から消す
+  try { win.history.replaceState(null, '', win.location.pathname); } catch (e) {}
+  // state の後ろの「~番号」は、始めた画面の生成元の番号
+  var m = /^(.+)~(\d{1,3})$/.exec(q.state || '');
+  if (!m || (!q.code && !q.error) || win.top !== win || !win.opener) { say(AGAIN); return; }
+  var origins = apps.map(function (a) { return 'https://' + a + '-' + m[2] + 'lu-script.googleusercontent.com'; });
+  var data = { type: 'yahashi-google', state: m[1] };
+  if (q.error) data.error = true; else data.code = q.code;
+  var timer = null, left = 20;
+  win.addEventListener('message', function (e) {
+    if (done || e.source !== win.opener || origins.indexOf(e.origin) < 0 || !e.data || e.data.type !== 'yahashi-google-ok' || e.data.state !== m[1]) return;
+    done = true;
+    win.clearInterval(timer);
+    say('終わりました。このタブを閉じて、元の画面に戻ってください');
+    win.close();
+  });
+  // 宛先の生成元を必ず指定する（'*' にすると、このタブを開いた別のサイトに code が渡る）
+  var send = function () {
+    if (left-- <= 0) { win.clearInterval(timer); data = null; say(AGAIN); return; }
+    origins.forEach(function (o) { try { win.opener.postMessage(data, o); } catch (e) {} });
+  };
+  timer = win.setInterval(send, 500);
+  send();
+}
+returnMain(window, APPS);
+</script>
+</body>
+</html>
