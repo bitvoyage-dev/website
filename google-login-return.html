@@ -19,7 +19,9 @@ var APPS = [
   'n-x4cxlgfpgaygwn4vvyjsvw5yuyqssmvlr52zjla', // 本番
   'n-4aabxu7ryogx7vqs7clbw4xbm7oxciqr6be62wq' // リハーサル
 ];
-function returnMain(win, apps) {
+// OUTSIDE: 外に置いた画面の生成元（https://…）。その画面は state に「~番号」を付けない。ここに無い相手には渡さない
+var OUTSIDE = ['https://seisan-rehearsal.pages.dev'];
+function returnMain(win, apps, outside) {
   var doc = win.document, done = false, q = {};
   var say = function (t) { doc.getElementById('msg').textContent = t; };
   var AGAIN = 'このタブを閉じて、元の画面で「Google でログイン」をもう一度押してください';
@@ -31,13 +33,14 @@ function returnMain(win, apps) {
   try { win.history.replaceState(null, '', win.location.pathname); } catch (e) {}
   // state の後ろの「~番号」は、始めた画面の生成元の番号
   var m = /^(.+)~(\d{1,3})$/.exec(q.state || '');
-  if (!m || (!q.code && !q.error) || win.top !== win || !win.opener) { say(AGAIN); return; }
-  var origins = apps.map(function (a) { return 'https://' + a + '-' + m[2] + 'lu-script.googleusercontent.com'; });
-  var data = { type: 'yahashi-google', state: m[1] };
+  var state = m ? m[1] : q.state;
+  if (!state || (!m && !(outside && outside.length)) || (!q.code && !q.error) || win.top !== win || !win.opener) { say(AGAIN); return; }
+  var origins = !m ? outside : apps.map(function (a) { return 'https://' + a + '-' + m[2] + 'lu-script.googleusercontent.com'; });
+  var data = { type: 'yahashi-google', state: state };
   if (q.error) data.error = true; else data.code = q.code;
   var timer = null, left = 20;
   win.addEventListener('message', function (e) {
-    if (done || e.source !== win.opener || origins.indexOf(e.origin) < 0 || !e.data || e.data.type !== 'yahashi-google-ok' || e.data.state !== m[1]) return;
+    if (done || e.source !== win.opener || origins.indexOf(e.origin) < 0 || !e.data || e.data.type !== 'yahashi-google-ok' || e.data.state !== state) return;
     done = true;
     win.clearInterval(timer);
     say('終わりました。このタブを閉じて、元の画面に戻ってください');
@@ -51,7 +54,7 @@ function returnMain(win, apps) {
   timer = win.setInterval(send, 500);
   send();
 }
-returnMain(window, APPS);
+returnMain(window, APPS, OUTSIDE);
 </script>
 </body>
 </html>
