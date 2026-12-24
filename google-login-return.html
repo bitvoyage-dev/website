@@ -20,7 +20,7 @@ var APPS = [
   'n-4aabxu7ryogx7vqs7clbw4xbm7oxciqr6be62wq' // リハーサル
 ];
 // OUTSIDE: 外に置いた画面の生成元（https://…）。その画面は state に「~番号」を付けない。ここに無い相手には渡さない
-var OUTSIDE = ['https://seisan-rehearsal.pages.dev'];
+var OUTSIDE = ['https://seisan-rehearsal.pages.dev', 'https://seisan-shinchoku.pages.dev'];
 function returnMain(win, apps, outside) {
   var doc = win.document, done = false, q = {};
   var say = function (t) { doc.getElementById('msg').textContent = t; };
